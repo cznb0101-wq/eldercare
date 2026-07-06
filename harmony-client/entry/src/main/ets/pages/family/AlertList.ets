@@ -1,6 +1,9 @@
 import { promptAction, router } from '@kit.ArkUI';
 import { ApiService } from '../../api/ApiService';
+import { Auth } from '../../common/Auth';
+import { Session } from '../../common/Session';
 import { AlertRecord, Labels } from '../../model/Types';
+import { NavBar } from '../../components/NavBar';
 
 interface FilterOption {
   label: string;
@@ -8,11 +11,13 @@ interface FilterOption {
 }
 
 /**
- * 预警记录列表：支持按事件类型与处理状态筛选。
+ * 预警记录列表：仅展示当前绑定老人的预警，支持类型与状态筛选。
  */
 @Entry
 @Component
 struct AlertList {
+  private elderlyId: number = Session.getElderlyId();
+  @State elderlyName: string = Session.getElderlyName();
   @State alerts: AlertRecord[] = [];
   @State typeFilter: string = '';
   @State statusFilter: string = '';
@@ -31,30 +36,38 @@ struct AlertList {
   ];
 
   aboutToAppear(): void {
+    if (!Auth.requireFamily()) {
+      return;
+    }
+    this.elderlyId = Session.getElderlyId();
+    this.elderlyName = Session.getElderlyName();
     this.load();
   }
 
   onPageShow(): void {
-    this.load();
+    if (Session.isFamily()) {
+      this.load();
+    }
   }
 
   async load(): Promise<void> {
     try {
-      this.alerts = await ApiService.listAlerts(undefined, this.typeFilter, this.statusFilter);
+      this.alerts = await ApiService.listAlerts(this.elderlyId, this.typeFilter, this.statusFilter);
     } catch (err) {
       promptAction.showToast({ message: (err as Error).message });
     }
   }
 
   build() {
-    Column({ space: 12 }) {
-      Text('预警记录')
-        .fontSize(26)
-        .fontWeight(FontWeight.Bold)
-        .width('100%')
-        .padding({ left: 20, top: 16 })
+    Column() {
+      NavBar('预警记录')
 
-      // 类型筛选
+      Text(`看护对象：${this.elderlyName}`)
+        .fontSize(16)
+        .fontColor('#666666')
+        .width('100%')
+        .padding({ left: 20, right: 20, top: 8 })
+
       Row({ space: 8 }) {
         ForEach(this.typeOptions, (opt: FilterOption) => {
           this.FilterChip(opt.label, this.typeFilter === opt.value, () => {
@@ -64,9 +77,8 @@ struct AlertList {
         }, (opt: FilterOption) => 'type_' + opt.value)
       }
       .width('100%')
-      .padding({ left: 20, right: 20 })
+      .padding({ left: 20, right: 20, top: 12 })
 
-      // 状态筛选
       Row({ space: 8 }) {
         ForEach(this.statusOptions, (opt: FilterOption) => {
           this.FilterChip(opt.label, this.statusFilter === opt.value, () => {
@@ -76,48 +88,55 @@ struct AlertList {
         }, (opt: FilterOption) => 'status_' + opt.value)
       }
       .width('100%')
-      .padding({ left: 20, right: 20 })
+      .padding({ left: 20, right: 20, top: 8 })
 
-      List({ space: 10 }) {
-        ForEach(this.alerts, (alert: AlertRecord) => {
-          ListItem() {
-            Row() {
-              Column({ space: 4 }) {
-                Text(Labels.alertType(alert.alertType))
-                  .fontSize(20)
-                  .fontWeight(FontWeight.Bold)
-                Text(alert.message ?? '')
-                  .fontSize(15)
-                  .fontColor('#666666')
-                Text(alert.triggerTime ?? '')
-                  .fontSize(13)
-                  .fontColor('#aaaaaa')
-              }
-              .alignItems(HorizontalAlign.Start)
-              .layoutWeight(1)
+      if (this.alerts.length === 0) {
+        Text('暂无预警记录')
+          .fontSize(18)
+          .fontColor('#999999')
+          .margin({ top: 40 })
+      } else {
+        List({ space: 10 }) {
+          ForEach(this.alerts, (alert: AlertRecord) => {
+            ListItem() {
+              Row() {
+                Column({ space: 4 }) {
+                  Text(Labels.alertType(alert.alertType))
+                    .fontSize(20)
+                    .fontWeight(FontWeight.Bold)
+                  Text(alert.message ?? '')
+                    .fontSize(15)
+                    .fontColor('#666666')
+                  Text(alert.triggerTime ?? '')
+                    .fontSize(13)
+                    .fontColor('#aaaaaa')
+                }
+                .alignItems(HorizontalAlign.Start)
+                .layoutWeight(1)
 
-              Column({ space: 4 }) {
-                Text(Labels.risk(alert.riskLevel))
-                  .fontSize(15)
-                  .fontColor(alert.riskLevel === 'high' ? '#c62828' : '#ef6c00')
-                Text(Labels.status(alert.status))
-                  .fontSize(15)
-                  .fontColor(alert.status === 'unhandled' ? '#c62828' : '#2e7d32')
+                Column({ space: 4 }) {
+                  Text(Labels.risk(alert.riskLevel))
+                    .fontSize(15)
+                    .fontColor(alert.riskLevel === 'high' ? '#c62828' : '#ef6c00')
+                  Text(Labels.status(alert.status))
+                    .fontSize(15)
+                    .fontColor(alert.status === 'unhandled' ? '#c62828' : '#2e7d32')
+                }
               }
+              .width('100%')
+              .padding(16)
+              .backgroundColor('#ffffff')
+              .borderRadius(12)
+              .onClick(() => {
+                router.pushUrl({ url: 'pages/family/AlertDetail', params: { alert: alert } });
+              })
             }
-            .width('100%')
-            .padding(16)
-            .backgroundColor('#ffffff')
-            .borderRadius(12)
-            .onClick(() => {
-              router.pushUrl({ url: 'pages/family/AlertDetail', params: { alert: alert } });
-            })
-          }
-        }, (alert: AlertRecord) => alert.id.toString())
+          }, (alert: AlertRecord) => alert.id.toString())
+        }
+        .layoutWeight(1)
+        .width('100%')
+        .padding({ left: 20, right: 20, top: 12, bottom: 20 })
       }
-      .layoutWeight(1)
-      .width('100%')
-      .padding({ left: 20, right: 20, bottom: 20 })
     }
     .width('100%')
     .height('100%')

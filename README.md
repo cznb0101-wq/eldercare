@@ -74,6 +74,36 @@ python src/batch_test.py
 python src/submit_result.py --json outputs/fall_01_result.json --elderly-id 1
 ```
 
+#### 持续监测模式（无硬件模拟监控）
+
+`monitor.py` 常驻运行，持续监听 `videos/` 目录，一旦有新视频被放入即自动完成
+「检测 → 输出标注视频/JSON → 实时上报后端生成预警」，模拟真实摄像头的监控闭环。
+
+```bash
+# 持续监听（后端已在 8080 运行时会自动上报，检测到跌倒即刻推送预警）
+python src/monitor.py --elderly-id 1
+
+# 启动时把目录里已存在的视频也处理一遍
+python src/monitor.py --process-existing
+
+# 后端未启动时，只做检测不上报
+python src/monitor.py --no-submit
+```
+
+启动后，把测试视频（`.mp4/.avi/.mov/.mkv`）拷贝进 `videos/` 目录即可自动检测。
+已处理文件记录在 `outputs/.monitor_state.json`，重启后不会重复处理。
+
+#### 测试数据集获取
+
+`videos/` 内不含真实跌倒视频，可从以下公开数据集下载后放入（Le2i 为直接可用的 `.avi` 视频，最省事）：
+
+| 数据集 | 说明 | 地址 |
+|--------|------|------|
+| Le2i Fall Detection | 320x240 25fps 单人 `.avi`，含跌倒起止帧标注，直接可用 | [imvia.u-bourgogne.fr](https://imvia.u-bourgogne.fr/en/database/fall-detection-dataset-2.html) / [GitHub 汇总](https://github.com/YifeiYang210/Fall_Detection_dataset) |
+| CAUCAFall | 10 人 × 5 类跌倒 + 5 类日常动作 `.avi`，含分割标注 | [Mendeley Data](https://data.mendeley.com/datasets/7w7fccy7ky/5) |
+| UR Fall Detection | 30 跌倒 + 40 日常，RGB/深度（PNG 序列，需转视频） | [官方页面](https://fenix.ur.edu.pl/~mkepski/ds/uf.html) |
+| Multicam Fall Dataset | 多机位跌倒视频 | [U. Montreal](http://www.iro.umontreal.ca/~labimage/Dataset/) |
+
 ### 4. 启动鸿蒙前端
 
 使用 DevEco Studio 打开 `harmony-client/`，选择元服务（Atomic Service）运行到模拟器或真机。模拟器访问本机后端使用 `http://10.0.2.2:8080`，真机使用本机局域网 IP。

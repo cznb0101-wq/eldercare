@@ -1,60 +1,60 @@
 import { promptAction } from '@kit.ArkUI';
 import { ApiService } from '../../api/ApiService';
+import { Auth } from '../../common/Auth';
+import { Session } from '../../common/Session';
 import { Elderly } from '../../model/Types';
+import { NavBar } from '../../components/NavBar';
 
 /**
- * 老人信息管理：增删改查。表单为空时新增，选择某位老人后变为编辑。
+ * 老人个人资料：仅编辑当前登录老人自己的档案信息。
  */
 @Entry
 @Component
 struct ElderManage {
-  @State elderlyList: Elderly[] = [];
-  @State editingId: number = 0;
+  private elderlyId: number = Session.getElderlyId();
   @State name: string = '';
   @State age: string = '';
   @State gender: string = '';
   @State diseaseHistory: string = '';
   @State emergencyContact: string = '';
   @State phone: string = '';
+  @State loading: boolean = false;
 
   aboutToAppear(): void {
-    this.loadList();
+    if (!Auth.requireElder()) {
+      return;
+    }
+    this.elderlyId = Session.getElderlyId();
+    this.loadProfile();
   }
 
-  async loadList(): Promise<void> {
+  async loadProfile(): Promise<void> {
+    this.loading = true;
     try {
-      this.elderlyList = await ApiService.listElderly();
+      const list: Elderly[] = await ApiService.listElderly();
+      const me: Elderly | undefined = list.find((e) => e.id === this.elderlyId);
+      if (me) {
+        this.name = me.name;
+        this.age = me.age ? me.age.toString() : '';
+        this.gender = me.gender ?? '';
+        this.diseaseHistory = me.diseaseHistory ?? '';
+        this.emergencyContact = me.emergencyContact ?? '';
+        this.phone = me.phone ?? '';
+      }
     } catch (err) {
       promptAction.showToast({ message: (err as Error).message });
+    } finally {
+      this.loading = false;
     }
-  }
-
-  resetForm(): void {
-    this.editingId = 0;
-    this.name = '';
-    this.age = '';
-    this.gender = '';
-    this.diseaseHistory = '';
-    this.emergencyContact = '';
-    this.phone = '';
-  }
-
-  fillForm(elderly: Elderly): void {
-    this.editingId = elderly.id ?? 0;
-    this.name = elderly.name;
-    this.age = elderly.age ? elderly.age.toString() : '';
-    this.gender = elderly.gender ?? '';
-    this.diseaseHistory = elderly.diseaseHistory ?? '';
-    this.emergencyContact = elderly.emergencyContact ?? '';
-    this.phone = elderly.phone ?? '';
   }
 
   async save(): Promise<void> {
     if (this.name.trim().length === 0) {
-      promptAction.showToast({ message: '请输入老人姓名' });
+      promptAction.showToast({ message: '请输入姓名' });
       return;
     }
     const elderly: Elderly = {
+      id: this.elderlyId,
       name: this.name.trim(),
       age: this.age.length > 0 ? Number.parseInt(this.age) : undefined,
       gender: this.gender,
@@ -63,107 +63,45 @@ struct ElderManage {
       phone: this.phone
     };
     try {
-      if (this.editingId > 0) {
-        elderly.id = this.editingId;
-        await ApiService.updateElderly(elderly);
-        promptAction.showToast({ message: '已更新老人信息' });
-      } else {
-        await ApiService.addElderly(elderly);
-        promptAction.showToast({ message: '已添加老人' });
-      }
-      this.resetForm();
-      this.loadList();
-    } catch (err) {
-      promptAction.showToast({ message: (err as Error).message });
-    }
-  }
-
-  async remove(id: number): Promise<void> {
-    try {
-      await ApiService.deleteElderly(id);
-      promptAction.showToast({ message: '已删除' });
-      if (this.editingId === id) {
-        this.resetForm();
-      }
-      this.loadList();
+      await ApiService.updateElderly(elderly);
+      Session.loginElder(this.elderlyId, elderly.name);
+      promptAction.showToast({ message: '个人资料已保存' });
     } catch (err) {
       promptAction.showToast({ message: (err as Error).message });
     }
   }
 
   build() {
-    Scroll() {
-      Column({ space: 16 }) {
-        Text(this.editingId > 0 ? '编辑老人信息' : '添加老人信息')
-          .fontSize(26)
-          .fontWeight(FontWeight.Bold)
-          .width('100%')
+    Column() {
+      NavBar('个人资料')
 
-        this.FormField('姓名', this.name, (v) => { this.name = v; })
-        this.FormField('年龄', this.age, (v) => { this.age = v; }, InputType.Number)
-        this.FormField('性别', this.gender, (v) => { this.gender = v; })
-        this.FormField('基础病史', this.diseaseHistory, (v) => { this.diseaseHistory = v; })
-        this.FormField('紧急联系人', this.emergencyContact, (v) => { this.emergencyContact = v; })
-        this.FormField('联系电话', this.phone, (v) => { this.phone = v; }, InputType.PhoneNumber)
+      Scroll() {
+        Column({ space: 16 }) {
+          Text(`编辑 ${Session.getElderlyName()} 的档案`)
+            .fontSize(22)
+            .fontWeight(FontWeight.Bold)
+            .width('100%')
 
-        Row({ space: 12 }) {
-          Button(this.editingId > 0 ? '保存修改' : '添加')
-            .layoutWeight(1)
+          this.FormField('姓名', this.name, (v) => { this.name = v; })
+          this.FormField('年龄', this.age, (v) => { this.age = v; }, InputType.Number)
+          this.FormField('性别', this.gender, (v) => { this.gender = v; })
+          this.FormField('基础病史', this.diseaseHistory, (v) => { this.diseaseHistory = v; })
+          this.FormField('紧急联系人', this.emergencyContact, (v) => { this.emergencyContact = v; })
+          this.FormField('联系电话', this.phone, (v) => { this.phone = v; }, InputType.PhoneNumber)
+
+          Button(this.loading ? '加载中…' : '保存资料')
+            .width('100%')
             .height(64)
             .fontSize(22)
             .backgroundColor('#2e7d32')
+            .enabled(!this.loading)
             .onClick(() => this.save())
-          if (this.editingId > 0) {
-            Button('取消编辑')
-              .layoutWeight(1)
-              .height(64)
-              .fontSize(22)
-              .backgroundColor('#9e9e9e')
-              .onClick(() => this.resetForm())
-          }
         }
         .width('100%')
-
-        Text('老人列表')
-          .fontSize(24)
-          .fontWeight(FontWeight.Bold)
-          .width('100%')
-          .margin({ top: 12 })
-
-        ForEach(this.elderlyList, (elderly: Elderly) => {
-          Row() {
-            Column({ space: 4 }) {
-              Text(`${elderly.name}（${elderly.age ?? '--'}岁 ${elderly.gender ?? ''}）`)
-                .fontSize(20)
-                .fontWeight(FontWeight.Bold)
-              Text(`病史：${elderly.diseaseHistory ?? '无'} · 联系人：${elderly.emergencyContact ?? '无'}`)
-                .fontSize(15)
-                .fontColor('#666666')
-            }
-            .alignItems(HorizontalAlign.Start)
-            .layoutWeight(1)
-
-            Button('编辑')
-              .height(48)
-              .fontSize(16)
-              .backgroundColor('#1565c0')
-              .margin({ right: 8 })
-              .onClick(() => this.fillForm(elderly))
-            Button('删除')
-              .height(48)
-              .fontSize(16)
-              .backgroundColor('#c62828')
-              .onClick(() => this.remove(elderly.id ?? 0))
-          }
-          .width('100%')
-          .padding(16)
-          .backgroundColor('#ffffff')
-          .borderRadius(12)
-          .margin({ bottom: 10 })
-        }, (elderly: Elderly) => (elderly.id ?? 0).toString())
+        .padding(20)
       }
+      .layoutWeight(1)
       .width('100%')
-      .padding(20)
     }
     .width('100%')
     .height('100%')

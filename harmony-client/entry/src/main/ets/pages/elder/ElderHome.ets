@@ -1,7 +1,9 @@
 import { promptAction, router } from '@kit.ArkUI';
 import { ApiService } from '../../api/ApiService';
-import { Config } from '../../common/Config';
+import { Auth } from '../../common/Auth';
+import { Session } from '../../common/Session';
 import { AlertRecord, HeartRateRecord, HelpRequest, Labels } from '../../model/Types';
+import { HomeBar, LogoutFooter } from '../../components/NavBar';
 
 /**
  * 老人端首页：突出大号 SOS 按钮、当前状态、最近心率与最近预警。
@@ -9,7 +11,7 @@ import { AlertRecord, HeartRateRecord, HelpRequest, Labels } from '../../model/T
 @Entry
 @Component
 struct ElderHome {
-  private elderlyId: number = Config.DEFAULT_ELDERLY_ID;
+  private elderlyId: number = Session.getElderlyId();
   @State statusText: string = '正常';
   @State statusColor: string = '#2e7d32';
   @State latestHeartRate: string = '--';
@@ -17,6 +19,10 @@ struct ElderHome {
   @State loading: boolean = false;
 
   aboutToAppear(): void {
+    if (!Auth.requireElder()) {
+      return;
+    }
+    this.elderlyId = Session.getElderlyId();
     this.refresh();
   }
 
@@ -74,7 +80,10 @@ struct ElderHome {
   }
 
   build() {
-    Scroll() {
+    Column() {
+      HomeBar(`老人端 · ${Session.getElderlyName()}`)
+
+      Scroll() {
       Column({ space: 20 }) {
         // 顶部状态卡
         Column({ space: 6 }) {
@@ -113,11 +122,14 @@ struct ElderHome {
         .onClick(() => this.sendHelp())
 
         // 功能入口
-        Row({ space: 16 }) {
+        Row({ space: 12 }) {
           this.EntryButton('录入心率', '#1565c0', () => {
             router.pushUrl({ url: 'pages/elder/HeartRateInput' });
           })
-          this.EntryButton('老人管理', '#5e35b1', () => {
+          this.EntryButton('绑定家人', '#00897b', () => {
+            router.pushUrl({ url: 'pages/family/FamilyBind' });
+          })
+          this.EntryButton('个人资料', '#5e35b1', () => {
             router.pushUrl({ url: 'pages/elder/ElderManage' });
           })
         }
@@ -160,9 +172,14 @@ struct ElderHome {
             .margin({ bottom: 10 })
           }, (alert: AlertRecord) => alert.id.toString())
         }
+
+        LogoutFooter()
       }
       .width('100%')
       .padding(20)
+      }
+      .layoutWeight(1)
+      .width('100%')
     }
     .width('100%')
     .height('100%')
@@ -174,7 +191,7 @@ struct ElderHome {
     Button(label)
       .layoutWeight(1)
       .height(80)
-      .fontSize(24)
+      .fontSize(20)
       .backgroundColor(color)
       .onClick(action)
   }

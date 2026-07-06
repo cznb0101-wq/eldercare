@@ -1,6 +1,8 @@
 {
   "src": [
     "pages/Index",
+    "pages/auth/ElderLogin",
+    "pages/auth/FamilyLogin",
     "pages/elder/ElderHome",
     "pages/elder/HeartRateInput",
     "pages/elder/ElderManage",

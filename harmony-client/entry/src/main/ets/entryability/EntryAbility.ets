@@ -1,12 +1,14 @@
 import { AbilityConstant, UIAbility, Want } from '@kit.AbilityKit';
 import { hilog } from '@kit.PerformanceAnalysisKit';
 import { window } from '@kit.ArkUI';
+import { SessionStore } from '../common/SessionStore';
 
 const DOMAIN = 0x0000;
 const TAG = 'EldercareAbility';
 
 export default class EntryAbility extends UIAbility {
   onCreate(want: Want, launchParam: AbilityConstant.LaunchParam): void {
+    SessionStore.init(this.context);
     hilog.info(DOMAIN, TAG, 'onCreate');
   }
 
