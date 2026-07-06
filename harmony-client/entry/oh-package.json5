@@ -1,0 +1,10 @@
+{
+  "name": "entry",
+  "version": "1.0.0",
+  "description": "智能老人看护元服务入口模块",
+  "main": "",
+  "author": "eldercare",
+  "license": "Apache-2.0",
+  "dependencies": {},
+  "devDependencies": {}
+}

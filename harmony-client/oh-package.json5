@@ -1,0 +1,11 @@
+{
+  "modelVersion": "5.0.0",
+  "name": "eldercare-client",
+  "version": "1.0.0",
+  "description": "智能老人看护元服务客户端",
+  "main": "",
+  "author": "eldercare",
+  "license": "Apache-2.0",
+  "dependencies": {},
+  "devDependencies": {}
+}

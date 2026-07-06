@@ -1,0 +1,12 @@
+{
+  "src": [
+    "pages/Index",
+    "pages/elder/ElderHome",
+    "pages/elder/HeartRateInput",
+    "pages/elder/ElderManage",
+    "pages/family/FamilyHome",
+    "pages/family/AlertList",
+    "pages/family/AlertDetail",
+    "pages/family/FamilyBind"
+  ]
+}

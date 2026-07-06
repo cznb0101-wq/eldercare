@@ -1,0 +1,24 @@
+{
+  "string": [
+    {
+      "name": "module_desc",
+      "value": "智能老人看护元服务入口模块"
+    },
+    {
+      "name": "EntryAbility_desc",
+      "value": "智能老人看护"
+    },
+    {
+      "name": "EntryAbility_label",
+      "value": "智能老人看护"
+    },
+    {
+      "name": "form_status_label",
+      "value": "老人状态卡片"
+    },
+    {
+      "name": "form_status_desc",
+      "value": "快速查看老人当前状态与一键求助"
+    }
+  ]
+}
