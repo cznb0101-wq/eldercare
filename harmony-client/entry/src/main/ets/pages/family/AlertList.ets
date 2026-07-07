@@ -1,5 +1,6 @@
 import { promptAction, router } from '@kit.ArkUI';
 import { ApiService } from '../../api/ApiService';
+import { AlertEvents, AlertStatusChangedData } from '../../common/AlertEvents';
 import { Auth } from '../../common/Auth';
 import { Session } from '../../common/Session';
 import { AlertRecord, Labels } from '../../model/Types';
@@ -17,6 +18,9 @@ interface FilterOption {
 @Component
 struct AlertList {
   private elderlyId: number = Session.getElderlyId();
+  private readonly onStatusChanged = (data: AlertStatusChangedData): void => {
+    this.applyStatusChange(data);
+  };
   @State elderlyName: string = Session.getElderlyName();
   @State alerts: AlertRecord[] = [];
   @State typeFilter: string = '';
@@ -41,6 +45,7 @@ struct AlertList {
     }
     this.elderlyId = Session.getElderlyId();
     this.elderlyName = Session.getElderlyName();
+    AlertEvents.onStatusChanged(this.onStatusChanged);
     this.load();
   }
 
@@ -48,6 +53,29 @@ struct AlertList {
     if (Session.isFamily()) {
       this.load();
     }
+  }
+
+  applyStatusChange(data: AlertStatusChangedData): void {
+    const next: AlertRecord[] = this.alerts.map((alert: AlertRecord) => {
+      if (alert.id !== data.alertId) {
+        return alert;
+      }
+      return {
+        id: alert.id,
+        elderlyId: alert.elderlyId,
+        alertType: alert.alertType,
+        riskLevel: alert.riskLevel,
+        message: alert.message,
+        status: data.status,
+        isFalseAlarm: data.isFalseAlarm ?? alert.isFalseAlarm,
+        triggerTime: alert.triggerTime
+      };
+    });
+    if (this.statusFilter.length > 0 && data.status !== this.statusFilter) {
+      this.alerts = next.filter((alert: AlertRecord) => alert.id !== data.alertId);
+      return;
+    }
+    this.alerts = next;
   }
 
   async load(): Promise<void> {
@@ -128,10 +156,10 @@ struct AlertList {
               .backgroundColor('#ffffff')
               .borderRadius(12)
               .onClick(() => {
-                router.pushUrl({ url: 'pages/family/AlertDetail', params: { alert: alert } });
+                router.pushUrl({ url: 'pages/family/AlertDetail', params: { alertId: alert.id } });
               })
             }
-          }, (alert: AlertRecord) => alert.id.toString())
+          }, (alert: AlertRecord) => `${alert.id}_${alert.status}`)
         }
         .layoutWeight(1)
         .width('100%')

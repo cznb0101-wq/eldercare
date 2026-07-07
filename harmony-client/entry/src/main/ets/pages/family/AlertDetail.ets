@@ -1,11 +1,13 @@
 import { promptAction, router } from '@kit.ArkUI';
 import { ApiService } from '../../api/ApiService';
+import { AlertEvents } from '../../common/AlertEvents';
 import { Auth } from '../../common/Auth';
+import { Session } from '../../common/Session';
 import { AlertRecord, Labels } from '../../model/Types';
 import { NavBar } from '../../components/NavBar';
 
 interface AlertDetailParams {
-  alert: AlertRecord;
+  alertId?: number;
 }
 
 /**
@@ -14,15 +16,34 @@ interface AlertDetailParams {
 @Entry
 @Component
 struct AlertDetail {
+  private elderlyId: number = Session.getElderlyId();
   @State alert: AlertRecord | null = null;
+  @State loading: boolean = true;
 
   aboutToAppear(): void {
     if (!Auth.requireFamily()) {
       return;
     }
+    this.elderlyId = Session.getElderlyId();
+    this.loadAlert();
+  }
+
+  async loadAlert(): Promise<void> {
     const params = router.getParams() as AlertDetailParams;
-    if (params && params.alert) {
-      this.alert = params.alert;
+    const alertId: number = Number(params?.alertId ?? 0);
+    if (alertId <= 0) {
+      this.loading = false;
+      return;
+    }
+    this.loading = true;
+    try {
+      const alerts: AlertRecord[] = await ApiService.listAlerts(this.elderlyId);
+      const found: AlertRecord | undefined = alerts.find((a) => a.id === alertId);
+      this.alert = found ?? null;
+    } catch (err) {
+      promptAction.showToast({ message: (err as Error).message });
+    } finally {
+      this.loading = false;
     }
   }
 
@@ -37,7 +58,13 @@ struct AlertDetail {
         isFalseAlarm: status === 'false_alarm'
       });
       this.alert = updated;
+      AlertEvents.notifyStatusChanged({
+        alertId: updated.id,
+        status: updated.status,
+        isFalseAlarm: updated.isFalseAlarm
+      });
       promptAction.showToast({ message: '处理状态已更新为：' + Labels.status(status) });
+      router.back();
     } catch (err) {
       promptAction.showToast({ message: (err as Error).message });
     }
@@ -49,7 +76,12 @@ struct AlertDetail {
 
       Scroll() {
         Column({ space: 16 }) {
-          if (this.alert) {
+          if (this.loading) {
+            Text('加载中...')
+              .fontSize(18)
+              .fontColor('#999999')
+              .margin({ top: 40 })
+          } else if (this.alert) {
             Column({ space: 14 }) {
               this.DetailRow('事件类型', Labels.alertType(this.alert.alertType))
               this.DetailRow('风险等级', Labels.risk(this.alert.riskLevel))

@@ -1,5 +1,6 @@
 import { promptAction, router } from '@kit.ArkUI';
 import { ApiService } from '../../api/ApiService';
+import { AlertEvents, AlertStatusChangedData } from '../../common/AlertEvents';
 import { Auth } from '../../common/Auth';
 import { Config } from '../../common/Config';
 import { Session } from '../../common/Session';
@@ -16,6 +17,9 @@ struct FamilyHome {
   private timerId: number = -1;
   private lastMaxAlertId: number = 0;
   private initialized: boolean = false;
+  private readonly onStatusChanged = (data: AlertStatusChangedData): void => {
+    this.applyStatusChange(data);
+  };
   @State elderlyName: string = Session.getElderlyName();
   @State unhandledCount: number = 0;
   @State recentAlerts: AlertRecord[] = [];
@@ -26,23 +30,60 @@ struct FamilyHome {
     }
     this.elderlyId = Session.getElderlyId();
     this.elderlyName = Session.getElderlyName();
+    AlertEvents.onStatusChanged(this.onStatusChanged);
     this.loadElderly();
     this.refresh();
+    this.startPolling();
+  }
+
+  aboutToDisappear(): void {
+    this.stopPolling();
+  }
+
+  onPageShow(): void {
+    if (Session.isFamily()) {
+      this.refresh();
+      this.startPolling();
+    }
+  }
+
+  startPolling(): void {
+    if (this.timerId !== -1) {
+      return;
+    }
     this.timerId = setInterval(() => {
       this.refresh();
     }, Config.ALERT_POLL_INTERVAL);
   }
 
-  aboutToDisappear(): void {
+  stopPolling(): void {
     if (this.timerId !== -1) {
       clearInterval(this.timerId);
       this.timerId = -1;
     }
   }
 
-  onPageShow(): void {
-    if (Session.isFamily()) {
-      this.refresh();
+  applyStatusChange(data: AlertStatusChangedData): void {
+    const next: AlertRecord[] = this.recentAlerts.map((alert: AlertRecord) => {
+      if (alert.id !== data.alertId) {
+        return alert;
+      }
+      return {
+        id: alert.id,
+        elderlyId: alert.elderlyId,
+        alertType: alert.alertType,
+        riskLevel: alert.riskLevel,
+        message: alert.message,
+        status: data.status,
+        isFalseAlarm: data.isFalseAlarm ?? alert.isFalseAlarm,
+        triggerTime: alert.triggerTime
+      };
+    });
+    this.recentAlerts = next;
+    if (data.status === 'unhandled') {
+      this.unhandledCount += 1;
+    } else {
+      this.unhandledCount = Math.max(0, this.unhandledCount - 1);
     }
   }
 
@@ -174,9 +215,9 @@ struct FamilyHome {
               .borderRadius(12)
               .margin({ bottom: 10 })
               .onClick(() => {
-                router.pushUrl({ url: 'pages/family/AlertDetail', params: { alert: alert } });
+                router.pushUrl({ url: 'pages/family/AlertDetail', params: { alertId: alert.id } });
               })
-            }, (alert: AlertRecord) => alert.id.toString())
+            }, (alert: AlertRecord) => `${alert.id}_${alert.status}`)
           }
 
           LogoutFooter()
